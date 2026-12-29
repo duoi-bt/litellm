@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping, Sequence
-from contextlib import AbstractAsyncContextManager
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import datetime
 from typing import TYPE_CHECKING, Final, Protocol, TypeVar, cast
 
@@ -198,6 +198,14 @@ class ConfigRepository:
                 },
             )
         return result
+
+    @asynccontextmanager
+    async def locked_table(self, param_name: str) -> AsyncGenerator[_ConfigTable]:
+        """The config table for reading ``param_name`` and writing it back, with other edits of it held off until
+        the block ends."""
+        async with self._writer.tx() as transaction:
+            await transaction.query_raw(CONFIG_PARAM_LOCK_SQL, param_name)
+            yield transaction.litellm_config
 
     async def edit_param(self, param_name: str, edit: Callable[[object], tuple[object, EditedT]]) -> EditedT:
         """Change one parameter with other edits of it held off until this one commits, so two at once both
