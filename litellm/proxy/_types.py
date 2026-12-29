@@ -1730,6 +1730,15 @@ class UpdateMCPServerRequest(LiteLLMPydanticObjectBase):
 
     @model_validator(mode="before")
     @classmethod
+    def keep_credentials_hidden_from_a_read(cls, values: object) -> object:
+        """A read shows stored credentials as null, so null next to ``updated_at``, which only a read returns, is
+        that answer sent back. Null in any other update clears them."""
+        if not isinstance(values, dict) or "updated_at" not in values or values.get("credentials") is not None:
+            return values
+        return {key: value for key, value in values.items() if key != "credentials"}
+
+    @model_validator(mode="before")
+    @classmethod
     def validate_transport_fields(cls, values):
         _validate_mcp_transport_fields(values)
         return values
